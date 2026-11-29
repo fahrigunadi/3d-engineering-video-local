@@ -8,4 +8,5 @@ cp "$K"/explainer_kit.py "$K"/scene_extras.py "$K"/kitjob.py "$K"/captions.py "$
 [ -f "$J/job.env" ] || cp "$K/job.env.example" "$J/job.env"
 S=$(grep -E '^SCENE=' "$J/job.env" | head -1 | cut -d= -f2 | cut -d' ' -f1); [ -f "$J/$S" ] || cp "$K/scene_template.py" "$J/$S"
 [ -f "$J/Baloo2.ttf" ] || { [ -f "$K/Baloo2.ttf" ] && cp "$K/Baloo2.ttf" "$J/"; } || curl -fsSL -o "$J/Baloo2.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf" || echo "Baloo2.ttf missing (needed for the cards caption style)"
+for f in Inter-Bold.otf Inter-SemiBold.otf; do [ -f "$J/$f" ] || { [ -f "$K/$f" ] && cp "$K/$f" "$J/"; }; done
 echo "job folder: $J   scene: $S   kit: $(cat "$K/VERSION" 2>/dev/null)"

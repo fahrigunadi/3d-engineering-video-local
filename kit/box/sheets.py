@@ -3,7 +3,7 @@
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
 d, pre, cols, cw, q = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]); fs = [int(v) for v in sys.argv[6:]]
-font = ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf', max(14, cw // 15)); per = cols * 2
+font = next((ImageFont.truetype(c, max(14, cw // 15)) for c in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Inter-Bold.otf'), '/usr/share/fonts/opentype/inter/Inter-Bold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(c)), ImageFont.load_default()); per = cols * 2
 for s in range(0, len(fs), per):
     grp = fs[s:s + per]; ch = round(cw * 1920 / 1080); rows = (len(grp) + cols - 1) // cols
     sh = Image.new('RGB', (cols * cw + 4 * (cols - 1), rows * ch + 4 * (rows - 1)), (16, 16, 16))

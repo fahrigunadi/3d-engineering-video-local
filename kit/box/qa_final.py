@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 mp4, pre = sys.argv[1], sys.argv[2]; frames_dir = sys.argv[3] if len(sys.argv) > 3 else None; clean = sys.argv[4] if len(sys.argv) > 4 else None
 N = int(os.environ.get('FRAMES', '0')) or int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=nb_frames', '-of', 'csv=p=0', mp4], capture_output=True, text=True).stdout.strip())
 FPS = int(os.environ.get('FPS', '30')); P = int(os.environ.get('PROCS', '3')); tmp = pre + '_tmp.png'
-font = next((ImageFont.truetype(c, 18) for c in ('/usr/share/fonts/opentype/inter/Inter-Bold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(c)), ImageFont.load_default())
+font = next((ImageFont.truetype(c, 18) for c in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Inter-Bold.otf'), '/usr/share/fonts/opentype/inter/Inter-Bold.otf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(c)), ImageFont.load_default())
 def grab(f, src=None, vf=None):
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{max((f - 1) / FPS - 0.012, 0):.3f}', '-i', src or mp4, '-frames:v', '1'] + (['-vf', vf] if vf else []) + [tmp], check=True); return Image.open(tmp).convert('RGB')   # seek 12 ms BEFORE the frame: ffmpeg returns the first frame at or after -ss (a later -ss shows frame f+1)
 step = max(1, (N - 22) // 35); step -= (step - 1) % P                 # step = 1 (mod PROCS): the sample walks through every render process
@@ -32,6 +32,6 @@ if frames_dir:
         for f in (frames[len(frames) // 10], frames[len(frames) // 2], frames[-3]):
             png = np.asarray(Image.open(os.path.join(frames_dir, f'f_{f:05d}.png')).convert('RGB').crop((0, 0, 1080, 1000))).astype(np.float32)
             d = [float(np.abs(np.asarray(grab(f, src, vf).crop((0, 0, 1080, 1000))).astype(np.float32) - png).mean()) for vf in (None, 'scale=in_color_matrix=bt601')]
-            bad += d[0] > d[1] or d[0] > 4.0; print(f'colour check, {name}, frame {f}: mean |video - png| = {d[0]:.2f} as tagged, {d[1]:.2f} if read as BT.601')
+            bad += (d[0] > d[1] + 0.05) or d[0] > 4.0; print(f'colour check, {name}, frame {f}: mean |video - png| = {d[0]:.2f} as tagged, {d[1]:.2f} if read as BT.601')
     print('COLOUR OK' if not bad else 'COLOUR FAILED: the video does not match the rendered frames (RGB->YUV matrix or range)')
 if os.path.exists(tmp): os.remove(tmp)

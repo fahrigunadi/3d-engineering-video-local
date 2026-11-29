@@ -404,29 +404,35 @@ def hero_pose(az, el, dist, target=(0.7, 0.5, -2.5)):
     return (tuple(Vector(target) - d * dist), target)
 
 def render_main():
-    """Set up Cycles and run the mode given on the command line. Call it once the scene is built."""
+    """Set up Cycles or EEVEE (KIT_ENGINE=CYCLES|EEVEE) and run the mode given on the command line."""
     sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = LAST
-    sc.render.engine = 'CYCLES'; cy = sc.cycles
-    cy.device = 'CPU'
-    if DEVICE == 'GPU':
+    ENG = os.environ.get('KIT_ENGINE', 'CYCLES').upper()
+    if ENG in ('EEVEE', 'BLENDER_EEVEE'):
+        sc.render.engine = 'BLENDER_EEVEE'
+        try: sc.eevee.taa_render_samples = SPP
+        except Exception: pass
+    else:
+        sc.render.engine = 'CYCLES'; cy = sc.cycles
+        cy.device = 'CPU'
+        if DEVICE == 'GPU':
+            try:
+                prefs = bpy.context.preferences.addons['cycles'].preferences
+                for dt in ('OPTIX', 'CUDA', 'ONEAPI', 'HIP'):
+                    prefs.compute_device_type = dt; prefs.get_devices()
+                    devs = [d for d in prefs.devices if d.type == dt]
+                    if devs:
+                        for d in prefs.devices: d.use = (d.type == dt)
+                        cy.device = 'GPU'; print('GPU device:', dt, [d.name for d in devs]); break
+                try: cy.denoising_use_gpu = True
+                except Exception: pass
+            except Exception as ex:
+                print('GPU setup failed, using CPU:', ex)
+        cy.samples = SPP; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.05
+        cy.max_bounces = 4; cy.diffuse_bounces = 2; cy.glossy_bounces = 1; cy.transmission_bounces = 0; cy.transparent_max_bounces = 16
+        cy.caustics_reflective = False; cy.caustics_refractive = False
         try:
-            prefs = bpy.context.preferences.addons['cycles'].preferences
-            for dt in ('OPTIX', 'CUDA'):
-                prefs.compute_device_type = dt; prefs.get_devices()
-                devs = [d for d in prefs.devices if d.type == dt]
-                if devs:
-                    for d in prefs.devices: d.use = (d.type == dt)
-                    cy.device = 'GPU'; print('GPU device:', dt, [d.name for d in devs]); break
-            try: cy.denoising_use_gpu = True
-            except Exception: pass
-        except Exception as ex:
-            print('GPU setup failed, using CPU:', ex)
-    cy.samples = SPP; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.05
-    cy.max_bounces = 4; cy.diffuse_bounces = 2; cy.glossy_bounces = 1; cy.transmission_bounces = 0; cy.transparent_max_bounces = 16
-    cy.caustics_reflective = False; cy.caustics_refractive = False
-    try:
-        cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'
-    except Exception as ex: print('denoise setup:', ex)
+            cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'
+        except Exception as ex: print('denoise setup:', ex)
     sc.render.use_persistent_data = os.environ.get('KIT_PERSIST', '0') == '1'      # off by default: stale-state glitches in multi-process renders (video #2)
     sc.render.resolution_x = RX; sc.render.resolution_y = RY; sc.render.resolution_percentage = 100
     try:
@@ -436,7 +442,7 @@ def render_main():
     sc.render.image_settings.file_format = FMT
     if FMT == 'JPEG': sc.render.image_settings.quality = 97
     else: sc.render.image_settings.compression = 15
-    print(f'scene built: {len(bpy.data.objects)} objects, {LAST} frames, device={cy.device}', flush=True)
+    print(f'scene built: {len(bpy.data.objects)} objects, {LAST} frames, engine={sc.render.engine}', flush=True)
 
     t_all = time.time()
     if MODE == 'still':
