@@ -1,40 +1,40 @@
 # 3D Engineering Video (Local Edition — No Higgsfield)
 
 > **Upstream Credit & Attribution**  
-> This repository is a local-execution fork and adaptation of [**`davidalfasunarna/3d-engineering-video-claude-skills`**](https://github.com/davidalfasunarna/3d-engineering-video-claude-skills) created by **David Alfa Sunarna** (© 2026, licensed under [GPL-3.0-or-later](LICENSE)). All original Blender scene kit architecture (`explainer_kit.py`, `scene_extras.py`), word-synced caption engine (`captions.py`), audio tightening/alignment algorithms (`vo_prep.py`, `asr.py`, `align.py`), and QA tools (`scene_check.py`, `scan.py`, `qa_final.py`, `ref_teardown.py`) are credited to the upstream project.
+> This repository is a local-execution fork and adaptation of [**`davidalfasunarna/3d-engineering-video-claude-skills`**](https://github.com/davidalfasunarna/3d-engineering-video-claude-skills) created by **David Alfa Sunarna** (© 2026, licensed under [GPL-3.0-or-later](LICENSE)). All original Blender scene kit architecture (`explainer_kit.py`, `scene_extras.py`), word-synced caption engine (`captions.py`), audio tightening and alignment algorithms (`vo_prep.py`, `asr.py`, `align.py`), and QA tools (`scene_check.py`, `scan.py`, `qa_final.py`, `ref_teardown.py`) are credited to the upstream project.
 
 ---
 
-## Tentang Versi Lokal Ini (What Changed in This Fork)
+## About This Local Edition (What Changed in This Fork)
 
-Pada repo asli, workflow dijalankan di dalam *cloud workspace* Claude.ai dan membutuhkan akun berbayar **Higgsfield MCP** untuk men-generate voice-over (ElevenLabs), memproses audio di sandbox, dan menyewa GPU cloud (L40S) untuk merender Blender.
+In the upstream repository, the workflow runs inside Claude.ai's cloud workspace and requires a paid **Higgsfield MCP** account to generate voice-overs (ElevenLabs), process audio in a remote sandbox, and rent a cloud GPU (L40S) to render Blender animations.
 
-Di repo ini, seluruh pipeline telah diadaptasi oleh **Fahri Gunadi** agar berjalan **100% lokal (0 kredit Higgsfield)** menggunakan **OpenCode / Claude Code** di Linux (Arch Linux, Intel Core Ultra 7 155H + Intel Arc GPU):
+In this fork, the entire pipeline has been adapted by **Fahri Gunadi** to run **100% locally (zero Higgsfield credits)** using **OpenCode / Claude Code** on Linux (tested on Arch Linux with Intel Core Ultra 7 155H + Intel Arc GPU):
 
-1. **Generator Voice-Over Lokal + Kamus Fonetik Indonesia (`kit/audio/tts_gen.py`)**:
-   - Menggantikan `generate_audio` Higgsfield dengan **`edge-tts`** (100% gratis, default Bahasa Indonesia `id-ID-ArdiNeural` / `id-ID-GadisNeural` & Bahasa Inggris `en-US-AndrewMultilingualNeural`) serta tetap mendukung **ElevenLabs API** langsung jika `ELEVENLABS_API_KEY` diset.
-   - Dilengkapi **Indonesian Phonetic Pronunciation Dictionary (`ID_PHONETICS` & `phonetics.txt`)**: istilah teknis Inggris otomatis dilafalkan secara natural dalam logat Indonesia oleh TTS (`database` $\rightarrow$ *databes*, `B-Tree` $\rightarrow$ *bitri*, `root node` $\rightarrow$ *rut nod*, `leaf node` $\rightarrow$ *lif nod*, `full table scan` $\rightarrow$ *ful tebel sken*), sementara teks di layar (`script.txt` & `captions.py`) tetap menampilkan ejaan teknis aslinya.
-2. **Satu Perintah Pipeline Audio Lokal (`kit/box/local_vo.sh`)**:
-   - Menjalankan `tts_gen.py` $\rightarrow$ `vo_prep.py` (pemadatan jeda & normalisasi `-14 LUFS`) $\rightarrow$ `asr.py` + `align.py` (`faster-whisper` lokal untuk menghasilkan `words.json`) $\rightarrow$ `vo_final.sh` (`vo_final.wav`).
-3. **Akselerasi GPU Lokal dengan EEVEE & Multi-Process Cycles (`kit/explainer_kit.py` & `kit/box/local_render.sh`)**:
-   - Menambahkan opsi `KIT_ENGINE=EEVEE` (`BLENDER_EEVEE`) di `explainer_kit.py` selain `CYCLES`. Pada GPU terintegrasi/modern (seperti Intel Arc), render full HD `1080x1920` berjalan ~0.85 detik/frame (~14 menit untuk video ~60 detik / 1.700 frame), lengkap dengan multi-process frame scan (`scan.py`), burn-in caption BT.709 (`captions.py`), clean master, dan verifikasi sinkronisasi akhir (`final_check.sh`).
+1. **Local Voice-Over Generator + Indonesian Phonetic Dictionary (`kit/audio/tts_gen.py`)**:
+   - Replaces Higgsfield's `generate_audio` with **`edge-tts`** (100% free, defaulting to `id-ID-ArdiNeural` / `id-ID-GadisNeural` for Indonesian and `en-US-AndrewMultilingualNeural` for English) while also supporting the **ElevenLabs API** directly when `TTS_PROVIDER=elevenlabs` and `ELEVENLABS_API_KEY` are set.
+   - Includes an **Indonesian Phonetic Pronunciation Dictionary (`ID_PHONETICS` & per-job `phonetics.txt`)**: English technical terms are automatically pronounced naturally with an Indonesian accent by the TTS engine (`database` $\rightarrow$ *databes*, `B-Tree` $\rightarrow$ *bitri*, `root node` $\rightarrow$ *rut nod*, `leaf node` $\rightarrow$ *lif nod*, `full table scan` $\rightarrow$ *ful tebel sken*), while the on-screen captions (`script.txt` & `captions.py`) keep their clean technical spelling.
+2. **One-Command Local Audio & Alignment Pipeline (`kit/box/local_vo.sh`)**:
+   - Runs `tts_gen.py` $\rightarrow$ `vo_prep.py` (pause tightening and `-14 LUFS` loudness normalization) $\rightarrow$ `asr.py` + `align.py` (local `faster-whisper` word-timestamp alignment producing `words.json`) $\rightarrow$ `vo_final.sh` (`vo_final.wav`).
+3. **Local GPU Acceleration with EEVEE & Multi-Process Cycles (`kit/explainer_kit.py` & `kit/box/local_render.sh`)**:
+   - Adds `KIT_ENGINE=EEVEE` (`BLENDER_EEVEE`) support alongside `CYCLES` in `explainer_kit.py`. On modern integrated or discrete GPUs (such as Intel Arc), full HD `1080x1920` frames render at ~0.85 s/frame (~14 minutes for a ~60-second / 1,700-frame video), followed automatically by multi-process frame scanning (`scan.py`), BT.709 word-by-word caption burn-in (`captions.py`), clean master encoding, and final audio-caption sync verification (`final_check.sh`).
 4. **OpenCode Local Skills (`skills/`)**:
-   - `skills/3d-engineering-video/SKILL.md`: Workflow utama versi lokal tanpa gate kredit Higgsfield.
-   - `skills/local-blender-render/SKILL.md`: Pengganti `higgsfield-blender-render` untuk orkestrasi render dan QA lokal.
-   - `skills/reference-short-teardown/SKILL.md`: Analisis video referensi menggunakan `ref_teardown.py`, `ffmpeg`, dan `tesseract` lokal.
+   - `skills/3d-engineering-video/SKILL.md`: Main end-to-end local workflow without Higgsfield credit gates.
+   - `skills/local-blender-render/SKILL.md`: Local replacement for `higgsfield-blender-render` handling multi-process rendering and QA verification.
+   - `skills/reference-short-teardown/SKILL.md`: Local reference video analysis using `ref_teardown.py`, `ffmpeg`, and `tesseract`.
 
 ---
 
-## Setup & Instalasi Lokal (Arch Linux / Linux)
+## Local Setup & Installation (Arch Linux / Linux)
 
-### 1. Buat Virtual Environment Python 3.13 (`bpy==5.3.0` membutuhkan Python 3.13)
+### 1. Create a Python 3.13 Virtual Environment (`bpy==5.3.0` requires Python 3.13)
 ```bash
 uv venv .venv --python 3.13
 uv pip install --python .venv/bin/python bpy==5.3.0 pillow numpy faster-whisper edge-tts scipy pytesseract
 ```
-*(Catatan: Jika `PyAV >= 19` ter-install bersama `faster-whisper`, hapus argumen `metadata_errors="ignore"` pada `.venv/lib/python3.13/site-packages/faster_whisper/audio.py` baris 46).*
+*(Note: If `PyAV >= 19` is installed alongside `faster-whisper`, remove the `metadata_errors="ignore"` keyword argument in `.venv/lib/python3.13/site-packages/faster_whisper/audio.py` on line 46).*
 
-### 2. Download Font Caption & 3D Text ke `kit/`
+### 2. Download Caption & 3D Scene Fonts into `kit/`
 ```bash
 cd kit
 curl -fsSL -o Baloo2.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf"
@@ -43,13 +43,13 @@ unzip -q -o /tmp/inter.zip "extras/otf/Inter-Bold.otf" "extras/otf/Inter-SemiBol
 cp /tmp/inter_extract/extras/otf/Inter-*.otf ./
 ```
 
-### 3. Jalankan Self-Test Lokal
+### 3. Run the Local Self-Test
 ```bash
 PY=$PWD/.venv/bin/python bash kit/selftest.sh /tmp/kit_selftest
 ```
-Pastikan diakhiri dengan `SELFTEST PASSED`.
+Verify that it finishes with `SELFTEST PASSED`.
 
-### 4. Pasang Skills ke OpenCode / Agent
+### 4. Install Skills into OpenCode / Agent Directory
 ```bash
 mkdir -p ~/.agents/skills
 cp -r skills/3d-engineering-video skills/local-blender-render skills/reference-short-teardown ~/.agents/skills/
@@ -57,45 +57,52 @@ cp -r skills/3d-engineering-video skills/local-blender-render skills/reference-s
 
 ---
 
-## Cara Membuat Video Baru Secara Lokal
+## How to Produce a New Video Locally
 
 ```bash
 export KIT=$PWD/kit
 export PY=$PWD/.venv/bin/python
-JOB=$PWD/jobs/video01_topik_baru
+JOB=$PWD/jobs/video01_new_topic
 
-# 1. Inisialisasi folder job
+# 1. Initialize the job folder
 mkdir -p "$JOB" && cp "$KIT/job.env.example" "$JOB/job.env"
 # Edit $JOB/job.env (NAME, SCENE, LANG_CODE=id|en, CAPTION_STYLE=cards|phrases, KIT_ENGINE=EEVEE|CYCLES, SPP=16|32)
 bash "$KIT/newjob.sh" "$JOB"
 cd "$JOB"
 
-# 2. Tulis script.txt (S01|teks...) dan keywords.txt, lalu jalankan pipeline Voice-Over & Word Timing
+# 2. Write script.txt (S01|text...) and keywords.txt, then run the Voice-Over & Word Alignment pipeline
 bash local_vo.sh 62.0
 
-# 3. Tulis scene Blender ($SCENE), cek struktur animasi & preview still
+# 3. Write the Blender scene ($SCENE), run the render-free scene checker, and generate preview stills
 $PY scene_check.py $SCENE
 $PY $SCENE still 270 480 8 st/r1 3.5 15.0 30.0 45.0
 
-# 4. Render full video + burn-in captions + clean master + QA checks
+# 4. Run the full render, caption burn-in, clean master encoding, and final sync QA check
 bash local_render.sh
 bash final_check.sh
 ```
-*(Folder `jobs/` dan `.venv/` sudah dimasukkan ke `.gitignore` agar file hasil render dan environment tidak mengotori repository).*
+*(The `jobs/` and `.venv/` directories are git-ignored so rendered outputs and virtual environments stay outside the repository).*
 
 ---
 
-## Dokumentasi Asli (Upstream README)
+## Upstream Overview
 
-Di bawah ini adalah dokumentasi dari repository asli [`davidalfasunarna/3d-engineering-video-claude-skills`](https://github.com/davidalfasunarna/3d-engineering-video-claude-skills):
+Three skills and a code kit that produce short vertical videos (9:16, 60 to 75 seconds) explaining how a machine or an engineered system works. The 3D cutaway is built from Blender code, the narration is an AI voice, captions appear word by word, and every motion is timed to the words of the narration.
 
-Three skills for Claude and a code kit that produce short vertical videos (9:16, 60 to 75 seconds) explaining how a machine or an engineered system works. The 3D cutaway is built from Blender code, the narration is an AI voice, captions appear word by word, and every motion is timed to the words of the narration.
-
-Three videos have been made this way in the original repository: "How a Septic System Works" (English), "Cara kerja kolam renang" (how a swimming pool works, Indonesian), and "Mesin CR-V tembus seribu tenaga kuda" (how a CR-V engine reaches 1,000 hp, Indonesian, made from an English reference video).
+Three videos were made in the upstream repository: "How a Septic System Works" (English), "Cara kerja kolam renang" (how a swimming pool works, Indonesian), and "Mesin CR-V tembus seribu tenaga kuda" (how a CR-V engine reaches 1,000 hp, Indonesian, made from an English reference video).
 
 ![How a CR-V engine reaches 1,000 hp](examples/video03-crv-engine-id/preview/contact_sheet_1.jpg)
 ![How a swimming pool works](examples/video02-swimming-pool-id/preview/contact_sheet_1.jpg)
 ![How a Septic System Works](examples/video01-septic-system-en/preview/contact_sheet_1.jpg)
+
+### What you can make
+
+| You give the agent | The agent makes |
+|---|---|
+| A script in English | a video in English; your script is used as written |
+| A script in Indonesian | a video in Indonesian |
+| A reference video (English or Indonesian) | a new video in the other language, with a script rewritten from facts that were checked independently |
+| Only a topic | researches it, writes the script, then makes the video |
 
 ### What is in this repo
 
